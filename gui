@@ -1,0 +1,289 @@
+--[[
+    สคริปต์: Aimbot + ESP + GUI สำหรับ Delta Executor
+    ฟีเจอร์: หน้าต่างปรับค่าได้, กด F1 เพื่อเปิด/ปิด
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer or Players:WaitForChild("LocalPlayer", 5)
+local Camera = workspace.CurrentCamera or workspace:WaitForChild("CurrentCamera", 5)
+local Mouse = LocalPlayer:GetMouse()
+
+-- ===== ตั้งค่าเริ่มต้น =====
+local Settings = {
+    Aimbot = {
+        เปิดใช้งาน = true,
+        เช็คทีม = true,
+        เช็คการบัง = true,
+        ระยะเล็ง = 150,
+        ความนุ่มนวล = 0.3,
+        ส่วนที่เล็ง = "Head"
+    },
+    ESP = {
+        เปิดใช้งาน = true,
+        แสดงกรอบ = true,
+        แสดงเส้นนำ = true,
+        แสดงชื่อ = true,
+        เช็คทีม = true,
+        สีรุ้ง = true,
+        ความเร็วรุ้ง = 0.5
+    }
+}
+
+-- ===== สร้าง GUI =====
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 5)
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Name = "AimbotGUI"
+
+-- ปุ่มเปิด GUI (กด F1 ก็ได้)
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.new(0, 40, 0, 40)
+ToggleButton.Position = UDim2.new(0, 10, 0, 10)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+ToggleButton.Text = "⚙️"
+ToggleButton.TextSize = 20
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.BorderSizePixel = 0
+
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.Parent = ToggleButton
+ToggleCorner.CornerRadius = UDim.new(0, 8)
+
+-- หน้าต่างหลัก
+local MainFrame = Instance.new("Frame")
+MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0, 320, 0, 460)
+MainFrame.Position = UDim2.new(0, 60, 0, 10)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+MainFrame.BackgroundTransparency = 0.05
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.Parent = MainFrame
+MainCorner.CornerRadius = UDim.new(0, 10)
+
+-- หัวข้อ
+local TitleBar = Instance.new("Frame")
+TitleBar.Parent = MainFrame
+TitleBar.Size = UDim2.new(1, 0, 0, 35)
+TitleBar.BackgroundColor3 = Color3.fromRGB(50, 50, 75)
+TitleBar.BorderSizePixel = 0
+TitleBar.Active = true
+TitleBar.Draggable = true
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.Parent = TitleBar
+TitleCorner.CornerRadius = UDim.new(0, 10)
+
+local Title = Instance.new("TextLabel")
+Title.Parent = TitleBar
+Title.Size = UDim2.new(1, -40, 1, 0)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "🔫 Aimbot + ESP"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+-- ปุ่มปิด
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Parent = TitleBar
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 2)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+CloseBtn.TextSize = 18
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.BorderSizePixel = 0
+
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    ToggleButton.Visible = true
+end)
+
+ToggleButton.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+    ToggleButton.Visible = not MainFrame.Visible
+end)
+
+UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.F1 then
+        MainFrame.Visible = not MainFrame.Visible
+        ToggleButton.Visible = not MainFrame.Visible
+    end
+end)
+
+-- Scrolling Frame
+local ScrollingFrame = Instance.new("ScrollingFrame")
+ScrollingFrame.Parent = MainFrame
+ScrollingFrame.Size = UDim2.new(1, 0, 1, -35)
+ScrollingFrame.Position = UDim2.new(0, 0, 0, 35)
+ScrollingFrame.BackgroundTransparency = 1
+ScrollingFrame.BorderSizePixel = 0
+ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 700)
+ScrollingFrame.ScrollBarThickness = 4
+
+-- ===== ฟังก์ชันสร้างปุ่ม =====
+local function CreateToggle(parent, y, label, getValue, setValue)
+    local Frame = Instance.new("Frame")
+    Frame.Parent = parent
+    Frame.Size = UDim2.new(1, -20, 0, 32)
+    Frame.Position = UDim2.new(0, 10, 0, y)
+    Frame.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+    Frame.BackgroundTransparency = 0.3
+    Frame.BorderSizePixel = 0
+    
+    local Corner = Instance.new("UICorner")
+    Corner.Parent = Frame
+    Corner.CornerRadius = UDim.new(0, 4)
+    
+    local Label = Instance.new("TextLabel")
+    Label.Parent = Frame
+    Label.Size = UDim2.new(0.65, 0, 1, 0)
+    Label.Position = UDim2.new(0, 8, 0, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = label
+    Label.TextColor3 = Color3.fromRGB(220, 220, 230)
+    Label.TextSize = 13
+    Label.Font = Enum.Font.Gotham
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    
+    local Button = Instance.new("TextButton")
+    Button.Parent = Frame
+    Button.Size = UDim2.new(0, 55, 0, 24)
+    Button.Position = UDim2.new(0.7, 0, 0.5, -12)
+    Button.BackgroundColor3 = getValue() and Color3.fromRGB(0, 200, 80) or Color3.fromRGB(200, 50, 50)
+    Button.Text = getValue() and "ON" or "OFF"
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.TextSize = 12
+    Button.Font = Enum.Font.GothamBold
+    Button.BorderSizePixel = 0
+    
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.Parent = Button
+    BtnCorner.CornerRadius = UDim.new(0, 4)
+    
+    Button.MouseButton1Click:Connect(function()
+        local newVal = not getValue()
+        setValue(newVal)
+        Button.BackgroundColor3 = newVal and Color3.fromRGB(0, 200, 80) or Color3.fromRGB(200, 50, 50)
+        Button.Text = newVal and "ON" or "OFF"
+    end)
+    
+    return Frame
+end
+
+local function CreateSlider(parent, y, label, min, max, getValue, setValue, format)
+    local Frame = Instance.new("Frame")
+    Frame.Parent = parent
+    Frame.Size = UDim2.new(1, -20, 0, 48)
+    Frame.Position = UDim2.new(0, 10, 0, y)
+    Frame.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+    Frame.BackgroundTransparency = 0.3
+    Frame.BorderSizePixel = 0
+    
+    local Corner = Instance.new("UICorner")
+    Corner.Parent = Frame
+    Corner.CornerRadius = UDim.new(0, 4)
+    
+    local Label = Instance.new("TextLabel")
+    Label.Parent = Frame
+    Label.Size = UDim2.new(0.6, 0, 0.4, 0)
+    Label.Position = UDim2.new(0, 8, 0, 2)
+    Label.BackgroundTransparency = 1
+    Label.Text = label
+    Label.TextColor3 = Color3.fromRGB(220, 220, 230)
+    Label.TextSize = 12
+    Label.Font = Enum.Font.Gotham
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    
+    local ValueLabel = Instance.new("TextLabel")
+    ValueLabel.Parent = Frame
+    ValueLabel.Size = UDim2.new(0.35, 0, 0.4, 0)
+    ValueLabel.Position = UDim2.new(0.6, 0, 0, 2)
+    ValueLabel.BackgroundTransparency = 1
+    ValueLabel.Text = format and format(getValue()) or tostring(math.round(getValue()))
+    ValueLabel.TextColor3 = Color3.fromRGB(100, 200, 255)
+    ValueLabel.TextSize = 12
+    ValueLabel.Font = Enum.Font.Gotham
+    ValueLabel.TextXAlignment = Enum.TextXAlignment.Right
+    
+    local SliderTrack = Instance.new("Frame")
+    SliderTrack.Parent = Frame
+    SliderTrack.Size = UDim2.new(0.9, 0, 0, 5)
+    SliderTrack.Position = UDim2.new(0.05, 0, 0.7, 0)
+    SliderTrack.BackgroundColor3 = Color3.fromRGB(60, 60, 85)
+    SliderTrack.BorderSizePixel = 0
+    
+    local SliderCorner = Instance.new("UICorner")
+    SliderCorner.Parent = SliderTrack
+    SliderCorner.CornerRadius = UDim.new(0, 3)
+    
+    local Fill = Instance.new("Frame")
+    Fill.Parent = SliderTrack
+    Fill.Size = UDim2.new((getValue() - min) / (max - min), 0, 1, 0)
+    Fill.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+    Fill.BorderSizePixel = 0
+    
+    local FillCorner = Instance.new("UICorner")
+    FillCorner.Parent = Fill
+    FillCorner.CornerRadius = UDim.new(0, 3)
+    
+    local function UpdateSlider(val)
+        val = math.clamp(val, min, max)
+        setValue(val)
+        Fill.Size = UDim2.new((val - min) / (max - min), 0, 1, 0)
+        ValueLabel.Text = format and format(val) or tostring(math.round(val))
+    end
+    
+    SliderTrack.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            local x = (input.Position.X - SliderTrack.AbsolutePosition.X) / SliderTrack.AbsoluteSize.X
+            local val = min + (max - min) * math.clamp(x, 0, 1)
+            UpdateSlider(val)
+        end
+    end)
+    
+    SliderTrack.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+                local x = (input.Position.X - SliderTrack.AbsolutePosition.X) / SliderTrack.AbsoluteSize.X
+                local val = min + (max - min) * math.clamp(x, 0, 1)
+                UpdateSlider(val)
+            end
+        end
+    end)
+    
+    return Frame
+end
+
+-- ===== สร้างปุ่มใน GUI =====
+local yPos = 10
+
+-- หัวข้อ Aimbot
+local AimbotTitle = Instance.new("TextLabel")
+AimbotTitle.Parent = ScrollingFrame
+AimbotTitle.Size = UDim2.new(1, -20, 0, 25)
+AimbotTitle.Position = UDim2.new(0, 10, 0, yPos)
+AimbotTitle.BackgroundTransparency = 1
+AimbotTitle.Text = "——— Aimbot ———"
+AimbotTitle.TextColor3 = Color3.fromRGB(100, 200, 255)
+AimbotTitle.TextSize = 14
+AimbotTitle.Font = Enum.Font.GothamBold
+yPos = yPos + 30
+
+CreateToggle(ScrollingFrame, yPos, "เปิดใช้งาน Aimbot", function() return Settings.Aimbot.เปิดใช้งาน end, function(v) Settings.Aimbot.เปิดใช้งาน = v end)
+yPos = yPos + 38
+
+CreateToggle(ScrollingFrame, yPos, "เช็คทีม", function() return Settings.Aimbot.เช็คทีม end, function(v) Settings.Aimbot.เช็คทีม = v end)
+yPos = yPos + 38
+
+CreateToggle(ScrollingFrame, yPos, "เช็คการบัง", function() return Settings.Aimbot.เช็คการบัง end, function(v) Settings.Aimbot.เช็คการบัง =
